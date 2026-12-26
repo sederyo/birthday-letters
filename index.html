@@ -1,0 +1,261 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sador's 18th Birthday</title>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: #fff7f2;
+  color: #754b55;
+  font-family: Georgia, serif;
+  text-align: center;
+}
+
+header {
+  padding: 65px 20px 45px;
+  background: #f5dce2;
+}
+
+.small {
+  letter-spacing: 4px;
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: clamp(38px, 9vw, 65px);
+  font-weight: normal;
+  margin: 25px 0 10px;
+}
+
+h2 {
+  font-weight: normal;
+  font-size: 30px;
+}
+
+p { line-height: 1.8; }
+
+section {
+  padding: 45px 20px;
+  max-width: 650px;
+  margin: auto;
+}
+
+button {
+  background: #bd8293;
+  color: white;
+  border: none;
+  padding: 15px 25px;
+  font-family: Georgia, serif;
+  font-size: 16px;
+  border-radius: 30px;
+  cursor: pointer;
+}
+
+input, textarea {
+  display: block;
+  width: 100%;
+  padding: 15px;
+  margin: 14px 0;
+  border: 1px solid #e5bdc8;
+  border-radius: 10px;
+  background: #fffdfb;
+  color: #754b55;
+  font-family: Georgia, serif;
+  font-size: 16px;
+}
+
+textarea {
+  min-height: 150px;
+  resize: vertical;
+}
+
+.envelope {
+  background: #f4dce2;
+  padding: 25px;
+  margin: 15px 0;
+  border-radius: 12px;
+}
+
+.letter {
+  background: white;
+  padding: 25px;
+  margin-top: 15px;
+  border-radius: 10px;
+  text-align: left;
+  white-space: pre-wrap;
+}
+
+.hidden { display: none; }
+
+footer {
+  padding: 30px;
+  background: #f5dce2;
+  font-size: 13px;
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <div class="small">A little celebration of life</div>
+  <h1>Sador's 18th Birthday</h1>
+  <p>December 31 · 12 noon</p>
+  <p>Some days deserve to be remembered forever.</p>
+</header>
+
+<section>
+  <div class="small">A special day is coming</div>
+  <h2>Until we celebrate...</h2>
+  <h1 id="countdown" style="font-size:38px">Loading...</h1>
+  <p>December 31 at 12 noon</p>
+</section>
+
+<section style="background:#fdf0f2;border-radius:20px">
+  <div class="small">A little something for me</div>
+  <h2>Letters for Sador</h2>
+  <p>
+    Words have a beautiful way of staying with us.
+    Leave a letter, a memory, a wish or a few words
+    for my eighteenth birthday.
+  </p>
+
+  <form id="letterForm">
+    <input id="sender" placeholder="Your name" maxlength="60" required>
+    <textarea id="message" placeholder="Write your letter here..." maxlength="3000" required></textarea>
+    <button type="submit">Send your letter ♡</button>
+  </form>
+  <p id="status"></p>
+</section>
+
+<section>
+  <div class="small">Saved with love</div>
+  <h2>Sealed Letters</h2>
+  <p id="locked">The letters are waiting to be opened on December 31 at 12 noon.</p>
+  <div id="letters"></div>
+</section>
+
+<footer>
+  Made for Sador's 18th birthday ♡<br>
+  December 31
+</footer>
+
+<script>
+const client = supabase.createClient(
+  SUPABASE_URL,
+  SUPABASE_KEY
+);
+
+function updateCountdown() {
+  const now = new Date();
+  let target = new Date(now.getFullYear(), 11, 31, 12, 0, 0);
+
+  if (now >= target) {
+    target = new Date(now.getFullYear() + 1, 11, 31, 12, 0, 0);
+  }
+
+  const distance = target - now;
+  const days = Math.floor(distance / 86400000);
+  const hours = Math.floor(distance / 3600000) % 24;
+  const minutes = Math.floor(distance / 60000) % 60;
+  const seconds = Math.floor(distance / 1000) % 60;
+
+  document.getElementById("countdown").textContent =
+    `${days}d ${hours}h ${minutes}m ${seconds}s`;
+}
+
+updateCountdown();
+setInterval(updateCountdown, 1000);
+
+document.getElementById("letterForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const status = document.getElementById("status");
+  status.textContent = "Sending your letter...";
+
+  const name = document.getElementById("sender").value.trim();
+  const body = document.getElementById("message").value.trim();
+
+  if (!name || !body) {
+    status.textContent = "Please complete both fields.";
+    return;
+  }
+
+  const { error } = await client
+    .from("letters")
+    .insert([{ name, body }]);
+
+  if (error) {
+    status.textContent = "Your letter could not be sent. Please try again.";
+    return;
+  }
+
+  status.textContent = "Your letter has been sealed. Thank you! ♡";
+  document.getElementById("letterForm").reset();
+});
+
+async function loadLetters() {
+  const now = new Date();
+  const target = new Date(now.getFullYear(), 11, 31, 12, 0, 0);
+
+  if (now < target) return;
+
+  document.getElementById("locked").textContent =
+    "The letters are finally ready to be opened ♡";
+
+  const { data, error } = await client
+    .from("letters")
+    .select("name, body")
+    .order("id", { ascending: true });
+
+  if (error) {
+    document.getElementById("letters").textContent =
+      "Letters are temporarily unavailable.";
+    return;
+  }
+
+  data.forEach(letter => {
+    const envelope = document.createElement("div");
+    envelope.className = "envelope";
+
+    const button = document.createElement("button");
+    button.textContent = "Open a letter ♡";
+
+    const content = document.createElement("div");
+    content.className = "letter hidden";
+
+    const sender = document.createElement("strong");
+    sender.textContent = "From: " + letter.name;
+
+    const message = document.createElement("p");
+    message.textContent = letter.body;
+
+    content.append(sender, message);
+
+    button.addEventListener("click", () => {
+      content.classList.toggle("hidden");
+      button.textContent = content.classList.contains("hidden")
+        ? "Open a letter ♡"
+        : "Close letter";
+    });
+
+    envelope.append(button, content);
+    document.getElementById("letters").appendChild(envelope);
+  });
+}
+
+loadLetters();
+</script>
+
+</body>
+</html>
